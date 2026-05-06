@@ -1,0 +1,7 @@
+opencv-python
+ultralytics
+pyttsx3
+google-generativeai
+customtkinter
+Pillow
+python-dotenv
