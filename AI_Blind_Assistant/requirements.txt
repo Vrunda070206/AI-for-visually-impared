@@ -5,3 +5,6 @@ google-generativeai
 customtkinter
 Pillow
 python-dotenv
+fastapi
+uvicorn
+websockets

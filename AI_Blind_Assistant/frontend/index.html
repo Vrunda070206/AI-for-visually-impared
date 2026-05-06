@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AI Vision Assistant</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --primary: #3b82f6;
+            --primary-glow: rgba(59, 130, 246, 0.5);
+            --card-bg: rgba(30, 41, 59, 0.7);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            background: radial-gradient(circle at top right, #1e1b4b, var(--bg-color));
+        }
+
+        /* Top Header */
+        header {
+            padding: 20px;
+            text-align: center;
+            background: linear-gradient(180deg, rgba(15,23,42,0.9) 0%, rgba(15,23,42,0) 100%);
+            position: absolute;
+            top: 0;
+            width: 100%;
+            z-index: 10;
+        }
+
+        h1 {
+            font-size: 1.5rem;
+            font-weight: 800;
+            background: linear-gradient(to right, #60a5fa, #a78bfa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 20px var(--primary-glow);
+        }
+
+        /* Camera Viewport */
+        .camera-container {
+            flex-grow: 1;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        #videoElement {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            opacity: 0.8;
+            filter: grayscale(20%) contrast(1.1);
+        }
+
+        /* Scanning Overlay Animation */
+        .scan-line {
+            position: absolute;
+            width: 100%;
+            height: 4px;
+            background: var(--primary);
+            box-shadow: 0 0 20px 5px var(--primary-glow);
+            opacity: 0.6;
+            animation: scan 3s linear infinite;
+            display: none;
+        }
+
+        @keyframes scan {
+            0% { top: 0%; opacity: 0; }
+            10% { opacity: 0.6; }
+            90% { opacity: 0.6; }
+            100% { top: 100%; opacity: 0; }
+        }
+
+        /* Bottom Glassmorphism Panel */
+        .info-panel {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            padding: 30px 20px;
+            background: var(--card-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 30px 30px 0 0;
+            box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.5);
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .status-dot {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            background-color: #ef4444; /* Red for stopped */
+            border-radius: 50%;
+            margin-right: 8px;
+            box-shadow: 0 0 10px #ef4444;
+            transition: all 0.3s;
+        }
+
+        .status-dot.active {
+            background-color: #22c55e;
+            box-shadow: 0 0 15px #22c55e;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(0.95); opacity: 0.8; }
+            50% { transform: scale(1.2); opacity: 1; }
+            100% { transform: scale(0.95); opacity: 0.8; }
+        }
+
+        .summary-box {
+            margin-top: 15px;
+            min-height: 80px;
+        }
+
+        #summaryText {
+            font-size: 1.3rem;
+            line-height: 1.5;
+            font-weight: 600;
+        }
+
+        /* Controls */
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        button {
+            flex: 1;
+            padding: 16px;
+            border: none;
+            border-radius: 16px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: white;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        #startBtn {
+            background: linear-gradient(135deg, #3b82f6, #2563eb);
+            box-shadow: 0 10px 20px rgba(37, 99, 235, 0.3);
+        }
+        
+        #startBtn:active { transform: translateY(2px); }
+
+        #stopBtn {
+            background: rgba(255, 255, 255, 0.1);
+            color: var(--text-muted);
+            display: none;
+        }
+
+        /* Setup / Config overlay */
+        .setup-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(15, 23, 42, 0.95);
+            z-index: 50;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 30px;
+            transition: opacity 0.3s;
+        }
+        .setup-overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        
+        input[type="text"] {
+            width: 100%;
+            padding: 15px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            background: rgba(0, 0, 0, 0.3);
+            color: white;
+            font-size: 1rem;
+            margin-bottom: 20px;
+            outline: none;
+        }
+        input[type="text"]:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 15px rgba(59, 130, 246, 0.3);
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="setup-overlay" id="setupOverlay">
+        <h2>Connection Setup</h2>
+        <p style="color: var(--text-muted); margin: 10px 0 20px;">Enter the local IP address of your laptop running the Python Backend (e.g., 192.168.1.5).</p>
+        <input type="text" id="ipInput" placeholder="192.168.1.X" />
+        <button id="connectBtn" style="background: var(--primary);">Connect</button>
+    </div>
+
+    <header>
+        <h1>AI Vision Assistant</h1>
+    </header>
+
+    <div class="camera-container">
+        <video id="videoElement" autoplay playsinline muted></video>
+        <div class="scan-line" id="scanLine"></div>
+    </div>
+
+    <div class="info-panel">
+        <div style="display: flex; align-items: center; justify-content: space-between;">
+            <div style="font-size: 0.9rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 1px;">
+                <span class="status-dot" id="statusDot"></span>
+                <span id="statusText">System Offline</span>
+            </div>
+            <div id="objectsCount" style="font-size: 0.9rem; color: var(--primary);"></div>
+        </div>
+
+        <div class="summary-box">
+            <p id="summaryText">Ready to start. Point your camera at your surroundings.</p>
+        </div>
+
+        <div class="controls">
+            <button id="startBtn">Start Assistant</button>
+            <button id="stopBtn">Stop</button>
+        </div>
+    </div>
+
+    <!-- Hidden canvas for capturing frames -->
+    <canvas id="canvasElement" style="display: none;"></canvas>
+
+    <script>
+        const video = document.getElementById('videoElement');
+        const canvas = document.getElementById('canvasElement');
+        const ctx = canvas.getContext('2d');
+        
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const statusDot = document.getElementById('statusDot');
+        const statusText = document.getElementById('statusText');
+        const summaryText = document.getElementById('summaryText');
+        const objectsCount = document.getElementById('objectsCount');
+        const scanLine = document.getElementById('scanLine');
+        
+        const setupOverlay = document.getElementById('setupOverlay');
+        const ipInput = document.getElementById('ipInput');
+        const connectBtn = document.getElementById('connectBtn');
+
+        let ws = null;
+        let isRunning = false;
+        let captureInterval = null;
+        let lastSpokenText = "";
+        let serverIp = "localhost";
+
+        // Speech Synthesis Setup
+        const synth = window.speechSynthesis;
+        let voice = null;
+        
+        function initVoice() {
+            const voices = synth.getVoices();
+            // Try to pick a clear english voice
+            voice = voices.find(v => v.lang.includes('en-') && !v.name.includes('Microsoft')) || voices[0];
+        }
+        speechSynthesis.onvoiceschanged = initVoice;
+
+        function speak(text) {
+            if (!synth || text === lastSpokenText) return;
+            
+            // Cancel current speech if it's new
+            synth.cancel();
+            
+            const utterance = new SpeechSynthesisUtterance(text);
+            if (voice) utterance.voice = voice;
+            utterance.rate = 1.0;
+            utterance.pitch = 1.0;
+            
+            synth.speak(utterance);
+            lastSpokenText = text;
+        }
+
+        // Connect to server button
+        connectBtn.addEventListener('click', () => {
+            const ip = ipInput.value.trim();
+            if (ip) {
+                serverIp = ip;
+            }
+            setupOverlay.classList.add('hidden');
+        });
+
+        async function startCamera() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { facingMode: 'environment', width: { ideal: 640 }, height: { ideal: 480 } } 
+                });
+                video.srcObject = stream;
+                return new Promise((resolve) => {
+                    video.onloadedmetadata = () => {
+                        canvas.width = video.videoWidth;
+                        canvas.height = video.videoHeight;
+                        resolve(true);
+                    };
+                });
+            } catch (err) {
+                alert("Camera access denied or unavailable.");
+                console.error(err);
+                return false;
+            }
+        }
+
+        function stopCamera() {
+            const stream = video.srcObject;
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+            }
+            video.srcObject = null;
+        }
+
+        function connectWebSocket() {
+            const wsUrl = `ws://${serverIp}:8000/ws`;
+            ws = new WebSocket(wsUrl);
+
+            ws.onopen = () => {
+                statusText.innerText = "Analyzing Scene...";
+                statusDot.classList.add('active');
+                scanLine.style.display = 'block';
+                
+                // Start sending frames (around 5 frames per second is enough)
+                captureInterval = setInterval(sendFrame, 200);
+            };
+
+            ws.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                
+                if (data.type === 'heartbeat' && data.objects_count > 0) {
+                    objectsCount.innerText = `${data.objects_count} Objects detected`;
+                }
+
+                if (data.type === 'analysis' && data.summary) {
+                    summaryText.innerText = data.summary;
+                    speak(data.summary);
+                }
+            };
+
+            ws.onclose = () => {
+                stopAssistant();
+                summaryText.innerText = "Connection lost. Please try again.";
+            };
+            
+            ws.onerror = () => {
+                stopAssistant();
+                alert(`Could not connect to ${serverIp}:8000. Make sure the Python server is running on your laptop!`);
+                setupOverlay.classList.remove('hidden');
+            };
+        }
+
+        function sendFrame() {
+            if (!ws || ws.readyState !== WebSocket.OPEN) return;
+            
+            // Draw video frame to canvas
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            
+            // Get JPEG base64 string (compress to save bandwidth)
+            const base64Img = canvas.toDataURL('image/jpeg', 0.6);
+            ws.send(base64Img);
+        }
+
+        async function startAssistant() {
+            // Must trigger speech synthesis on user interaction to bypass browser autoplay blocks
+            if (!voice) initVoice();
+            const initUtterance = new SpeechSynthesisUtterance("Assistant starting");
+            initUtterance.volume = 0; // mute the init ping
+            synth.speak(initUtterance);
+
+            summaryText.innerText = "Starting camera...";
+            startBtn.style.display = 'none';
+            stopBtn.style.display = 'block';
+            
+            const camReady = await startCamera();
+            if (camReady) {
+                connectWebSocket();
+                isRunning = true;
+            } else {
+                stopAssistant();
+            }
+        }
+
+        function stopAssistant() {
+            isRunning = false;
+            if (captureInterval) clearInterval(captureInterval);
+            if (ws) ws.close();
+            stopCamera();
+            synth.cancel();
+            
+            statusDot.classList.remove('active');
+            statusText.innerText = "System Offline";
+            scanLine.style.display = 'none';
+            objectsCount.innerText = "";
+            summaryText.innerText = "Ready to start. Point your camera at your surroundings.";
+            
+            startBtn.style.display = 'block';
+            stopBtn.style.display = 'none';
+        }
+
+        startBtn.addEventListener('click', startAssistant);
+        stopBtn.addEventListener('click', stopAssistant);
+
+    </script>
+</body>
+</html>
